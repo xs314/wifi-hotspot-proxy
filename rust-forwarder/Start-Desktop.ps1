@@ -20,10 +20,46 @@ Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 . (Join-Path $PSScriptRoot 'HotspotNetwork.ps1')
 [Windows.Forms.Application]::EnableVisualStyles()
 Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 public class SmoothPanel:Panel { public SmoothPanel(){DoubleBuffered=true;ResizeRedraw=true;} }
 public class SmoothGrid:DataGridView { public SmoothGrid(){DoubleBuffered=true;} }
+public static class HotspotTaskbarIdentity {
+    const string AppId="Xs314.HotspotProxy.Desktop";
+    [StructLayout(LayoutKind.Sequential)] struct PropertyKey { public Guid fmtid; public uint pid; }
+    [StructLayout(LayoutKind.Explicit,Size=24)] struct PropVariant { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr ptr; }
+    [ComImport,Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int GetAt(uint index,out PropertyKey key);
+        [PreserveSig] int GetValue(ref PropertyKey key,out PropVariant value);
+        [PreserveSig] int SetValue(ref PropertyKey key,ref PropVariant value);
+        [PreserveSig] int Commit();
+    }
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)]
+    static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+    [DllImport("shell32.dll",PreserveSig=false)]
+    static extern void SHGetPropertyStoreForWindow(IntPtr hwnd,ref Guid iid,[MarshalAs(UnmanagedType.Interface)] out IPropertyStore store);
+    public static int EnableProcessIdentity(){return SetCurrentProcessExplicitAppUserModelID(AppId);}
+    public static int ApplyWindow(IntPtr hwnd,string iconPath){
+        Guid iid=new Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99");IPropertyStore store;
+        SHGetPropertyStoreForWindow(hwnd,ref iid,out store);
+        try{
+            int hr=SetString(store,5,AppId);if(hr!=0)return hr;
+            hr=SetString(store,4,"Hotspot Proxy");if(hr!=0)return hr;
+            if(!String.IsNullOrEmpty(iconPath)){hr=SetString(store,3,iconPath);if(hr!=0)return hr;}
+            return store.Commit();
+        }finally{Marshal.ReleaseComObject(store);}
+    }
+    static int SetString(IPropertyStore store,uint pid,string value){
+        PropertyKey key=new PropertyKey{fmtid=new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"),pid=pid};
+        IntPtr text=Marshal.StringToHGlobalUni(value);
+        try{PropVariant pv=new PropVariant{vt=31,ptr=text};return store.SetValue(ref key,ref pv);}finally{Marshal.FreeHGlobal(text);}
+    }
+}
 '@ -ReferencedAssemblies System.Windows.Forms,System.Drawing
+try{[void][HotspotTaskbarIdentity]::EnableProcessIdentity()}catch{}
 $appDirectory=Join-Path $env:LOCALAPPDATA 'HotspotProxy'
 New-Item -ItemType Directory -Path $appDirectory -Force|Out-Null
 Remove-HistoricalRuntimeFiles -Directory $appDirectory
@@ -360,9 +396,11 @@ function Update-Dirty {
 $form=New-Object Windows.Forms.Form;$form.Text='Hotspot Proxy';$form.Size=New-Object Drawing.Size(1040,780);$form.MinimumSize=New-Object Drawing.Size(700,570);$form.StartPosition='CenterScreen';$form.BackColor=$colors.Bg;$form.Font=New-Object Drawing.Font('Microsoft YaHei UI',10)
 $iconPath=Join-Path $PSScriptRoot 'app.ico';if(-not(Test-Path -LiteralPath $iconPath)){$iconPath=Join-Path $PSScriptRoot 'assets\app.ico'}
 $applicationIcon=if(Test-Path -LiteralPath $iconPath){New-Object Drawing.Icon($iconPath)}else{[Drawing.SystemIcons]::Application};$form.Icon=$applicationIcon
+$taskbarIcon=if(Test-Path -LiteralPath $iconPath){$iconPath}else{''}
+try{[void][HotspotTaskbarIdentity]::ApplyWindow($form.Handle,$taskbarIcon)}catch{}
 $heading=New-Label $form 'Hotspot Proxy' 28 20 650 40;$heading.Font=New-Object Drawing.Font('Segoe UI',23,[Drawing.FontStyle]::Bold)
 $subheading=New-Label $form '管理热点与本机代理，状态以实际运行结果为准。' 30 66 850;$subheading.ForeColor=$colors.Muted
-$subheading.Text='v0.0.3 · 直连 / 上游代理、DoH 与设备备注'
+$subheading.Text='v0.0.4 · 直连 / 上游代理、DoH 与设备备注'
 $tabs=New-Object Windows.Forms.TabControl;$tabs.SetBounds(24,110,972,540);$tabs.Anchor='Top,Left,Right,Bottom';$form.Controls.Add($tabs)
 $overview=New-Object Windows.Forms.TabPage;$overview.Text='概览';$overview.BackColor=$colors.Bg
 $settingsTab=New-Object Windows.Forms.TabPage;$settingsTab.Text='代理设置';$settingsTab.BackColor=[Drawing.Color]::White

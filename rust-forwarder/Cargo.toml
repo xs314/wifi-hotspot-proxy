@@ -1,6 +1,6 @@
 [package]
 name = "hotspot-forwarder"
-version = "0.0.3"
+version = "0.0.4"
 edition = "2024"
 publish = false
 description = "Windows hotspot controls and a local dual-stack proxy"
