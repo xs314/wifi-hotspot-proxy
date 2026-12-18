@@ -1,8 +1,8 @@
-# Hotspot Proxy · v0.0.2
+# Hotspot Proxy · v0.0.3
 
 在 Windows 上管理移动热点，为本机提供 HTTP / SOCKS5 代理，也可以按需接管手机通过热点发出的部分连接。支持 DIRECT、上游 SOCKS5 和 HTTP CONNECT，可配置 DNS 或 DoH。
 
-**[下载 Windows x64 单文件 EXE](https://github.com/xs314/wifi-hotspot-proxy/releases/download/v0.0.2/HotspotProxy.exe)** · [版本说明与 SHA-256](https://github.com/xs314/wifi-hotspot-proxy/releases/tag/v0.0.2) · [换机检查](rust-forwarder/SHARING.md)
+**[下载 Windows x64 单文件 EXE](https://github.com/xs314/wifi-hotspot-proxy/releases/download/v0.0.3/HotspotProxy.exe)** · [版本说明与 SHA-256](https://github.com/xs314/wifi-hotspot-proxy/releases/tag/v0.0.3) · [换机检查](rust-forwarder/SHARING.md)
 
 ## 快速开始
 

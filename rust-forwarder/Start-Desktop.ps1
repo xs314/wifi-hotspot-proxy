@@ -362,7 +362,7 @@ $iconPath=Join-Path $PSScriptRoot 'app.ico';if(-not(Test-Path -LiteralPath $icon
 $applicationIcon=if(Test-Path -LiteralPath $iconPath){New-Object Drawing.Icon($iconPath)}else{[Drawing.SystemIcons]::Application};$form.Icon=$applicationIcon
 $heading=New-Label $form 'Hotspot Proxy' 28 20 650 40;$heading.Font=New-Object Drawing.Font('Segoe UI',23,[Drawing.FontStyle]::Bold)
 $subheading=New-Label $form '管理热点与本机代理，状态以实际运行结果为准。' 30 66 850;$subheading.ForeColor=$colors.Muted
-$subheading.Text='v0.0.2 · 直连 / 上游代理、DoH 与设备备注'
+$subheading.Text='v0.0.3 · 直连 / 上游代理、DoH 与设备备注'
 $tabs=New-Object Windows.Forms.TabControl;$tabs.SetBounds(24,110,972,540);$tabs.Anchor='Top,Left,Right,Bottom';$form.Controls.Add($tabs)
 $overview=New-Object Windows.Forms.TabPage;$overview.Text='概览';$overview.BackColor=$colors.Bg
 $settingsTab=New-Object Windows.Forms.TabPage;$settingsTab.Text='代理设置';$settingsTab.BackColor=[Drawing.Color]::White
