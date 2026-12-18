@@ -105,15 +105,18 @@ if($Action -eq 'Capabilities'){
     exit 0
 }
 if($Action -eq 'Devices'){
-    $adapters=@(Get-NetAdapter -IncludeHidden|Where-Object{$_.InterfaceDescription -like '*Wi-Fi Direct*'})
-    $neighbors=@(foreach($adapter in $adapters){Get-NetNeighbor -InterfaceIndex $adapter.ifIndex -ErrorAction SilentlyContinue})
+    $neighbors=@()
+    if($before -eq 'On'){
+        $nic=Get-HotspotNetwork
+        if($nic){$neighbors=@(Get-NetNeighbor -InterfaceIndex $nic.InterfaceIndex -ErrorAction SilentlyContinue)}
+    }
     $devices=@($manager.GetTetheringClients()|ForEach-Object{
         $mac=[string]$_.MacAddress
         $normalized=$mac.Replace(':','').Replace('-','').ToUpperInvariant()
         $addresses=@($neighbors|Where-Object{([string]$_.LinkLayerAddress).Replace(':','').Replace('-','').ToUpperInvariant() -eq $normalized}|Select-Object -ExpandProperty IPAddress -Unique)
         [pscustomobject]@{MacAddress=$mac;HostNames=@($_.HostNames|ForEach-Object{$_.CanonicalName});NeighborAddresses=$addresses}
     })
-    [pscustomobject]@{State=$before;ClientCount=$manager.ClientCount;Devices=$devices;AddressSource='Wi-Fi Direct neighbor cache; may be stale'}|ConvertTo-Json -Depth 6 -Compress
+    [pscustomobject]@{State=$before;ClientCount=$manager.ClientCount;Devices=$devices;AddressSource='Hotspot neighbor cache; may be stale'}|ConvertTo-Json -Depth 6 -Compress
     exit 0
 }
 $changed=$false

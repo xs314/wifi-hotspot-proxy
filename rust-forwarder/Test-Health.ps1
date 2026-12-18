@@ -54,8 +54,8 @@ try{
         if($hotspotAddress.Count -eq 1){
             $hotspotIpv6=@(Get-NetIPAddress -AddressFamily IPv6 -InterfaceIndex $hotspotAddress[0].InterfaceIndex -ErrorAction SilentlyContinue|Select-Object IPAddress,PrefixLength)
         }
-        if($hotspotAddress.Count -eq 1){Add-Check 'HotspotGateway' 'Pass' ("Wi-Fi Direct gateway {0}/24" -f $hotspotAddress[0].IPAddress)}
-        else{Add-Check 'HotspotGateway' 'Review' 'Cannot confirm a unique private /24 Wi-Fi Direct network.'}
+        if($hotspotAddress.Count -eq 1){Add-Check 'HotspotGateway' 'Pass' ("Hotspot gateway {0}/24" -f $hotspotAddress[0].IPAddress)}
+        else{Add-Check 'HotspotGateway' 'Review' 'Cannot confirm a unique private /24 hotspot network.'}
     }
 }catch{Add-Check 'NetworkDiscovery' 'Error' $_.Exception.Message}
 

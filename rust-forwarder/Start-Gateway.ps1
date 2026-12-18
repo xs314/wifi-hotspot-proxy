@@ -48,7 +48,7 @@ if((Get-FileHash -LiteralPath (Join-Path (Split-Path $dll) 'WinDivert64.sys') -A
 $hotspot=& (Join-Path $PSScriptRoot 'Set-MobileHotspot.ps1') -Action Status|ConvertFrom-Json
 if($hotspot.After -ne 'On'){throw 'Windows Mobile Hotspot is not on.'}
 $nic=Get-HotspotNetwork
-if(-not $nic -or ($Gateway -and $nic.IPAddress -ne $Gateway)){throw 'Cannot confirm a unique, unchanged private /24 Wi-Fi Direct network.'}
+if(-not $nic -or ($Gateway -and $nic.IPAddress -ne $Gateway)){throw 'Cannot confirm a unique, unchanged private /24 hotspot network.'}
 $Gateway=$nic.IPAddress
 if(-not $AllClients -and -not (Test-HotspotClient $ClientIp $Gateway)){throw 'Client must be in the hotspot subnet.'}
 $settings=& $exe config show|ConvertFrom-Json;if($LASTEXITCODE -ne 0 -or $settings.settings.proxy_mode -notin @('direct','socks5','http')){throw 'Select DIRECT, SOCKS5 or HTTP before starting the gateway.'}
