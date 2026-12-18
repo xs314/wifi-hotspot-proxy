@@ -11,6 +11,11 @@ $mock=Join-Path $scratch 'Mock-Hotspot.ps1';Copy-Item -LiteralPath (Join-Path $P
 $originalProfile=$env:LOCALAPPDATA
 try{
  $env:LOCALAPPDATA=Join-Path $scratch ('test '+[char]0x7528+[char]0x6237+' [1]')
+ $listener=New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback,0)
+ $listener.Start()
+ try{$port=$listener.LocalEndpoint.Port}finally{$listener.Stop()}
+ $null=& $CorePath config set --listen "127.0.0.1:$port"
+ if($LASTEXITCODE -ne 0){throw 'Cannot configure the test profile.'}
  & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $source 'Start-Desktop.ps1') -UiTest -TestProvider $mock -SmokeReport $ReportPath -CorePath $CorePath
  if($LASTEXITCODE -ne 0){throw 'Desktop regression failed.'}
  $result=Get-Content -LiteralPath $ReportPath -Raw -Encoding UTF8|ConvertFrom-Json

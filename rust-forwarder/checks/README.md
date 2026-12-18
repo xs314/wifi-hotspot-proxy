@@ -16,7 +16,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File rust-forwarder\checks\Te
 pwsh.exe -NoProfile -ExecutionPolicy Bypass -File rust-forwarder\checks\Test-LegacyRollback.ps1
 ```
 
-桌面回归需要Windows桌面会话与已构建的Release。先退出已有本工具窗口（托盘退出），然后运行：
+桌面回归需要 Windows 桌面会话与已构建的 Release。测试使用独立的临时配置和回环端口，可与日常使用的桌面程序同时运行。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File rust-forwarder\checks\Test-Desktop.ps1 -CorePath .\build\portable-release\x86_64-pc-windows-msvc\release\hotspot-forwarder.exe

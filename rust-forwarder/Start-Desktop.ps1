@@ -32,7 +32,12 @@ $exe=Join-Path $PSScriptRoot 'hotspot-forwarder.exe'
 if(-not(Test-Path -LiteralPath $exe)){$exe=Join-Path $PSScriptRoot 'target\release\hotspot-forwarder.exe'}
 if($CorePath){$exe=[IO.Path]::GetFullPath($CorePath)}
 $provider=if($TestProvider){$TestProvider}else{Join-Path $PSScriptRoot 'Set-MobileHotspot.ps1'}
-$mutex=New-Object Threading.Mutex($false,'Local\HotspotProxy-Desktop')
+$mutexName='Local\HotspotProxy-Desktop'
+# A test with its own temporary profile and port can run alongside the user's desktop.
+if(($UiTest -or $SmokeTest) -and [IO.Path]::GetFullPath($appDirectory).StartsWith([IO.Path]::GetTempPath(),[StringComparison]::OrdinalIgnoreCase)){
+    $mutexName+='-Test'
+}
+$mutex=New-Object Threading.Mutex($false,$mutexName)
 try{$ownsMutex=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$ownsMutex=$true}
 if(-not $ownsMutex){
     if($UiTest -or $SmokeTest){throw 'Another Hotspot Proxy desktop instance is already running.'}
