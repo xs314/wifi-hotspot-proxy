@@ -1,0 +1,17 @@
+Hotspot Proxy third-party components
+
+WinDivert 2.2.2
+Project and source: https://github.com/basil00/WinDivert
+Version source: https://github.com/basil00/WinDivert/tree/v2.2.2
+Documentation: https://reqrypt.org/windivert-doc.html
+Unmodified official Windows DLL and driver are included.
+Dual license: LGPL-3.0 or GPL-2.0, as described in WinDivert-LICENSE.txt.
+Retain that license and the upstream source information when redistributing.
+
+Rust dependency versions are fixed by Cargo.lock in the project source.
+Principal libraries include Tokio, tokio-util, reqwest, native-tls, socket2,
+serde, serde_json, clap, anyhow, libloading, sha2 and qrcode.
+They remain subject to their respective upstream licenses, generally
+MIT/Apache-2.0 or MIT. For source distribution, retain Cargo.lock and all
+applicable upstream notices. Additional license texts from resolved Rust
+dependencies are attached by Build-Desktop.ps1 when packaging.

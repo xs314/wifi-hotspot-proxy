@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>热点本地性能对比</title>
+<style>body{font:16px system-ui;max-width:850px;margin:32px auto;padding:0 18px;background:#f5f7fa;color:#15243a}h1{font-size:26px}button{padding:12px 18px;border:0;border-radius:8px;background:#185adb;color:white;cursor:pointer;margin:6px 6px 6px 0}button:disabled{opacity:.45}table{width:100%;border-collapse:collapse;background:white;margin-top:20px}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}.note{line-height:1.7;color:#43526a}#status{font-weight:600;min-height:48px}#detail{white-space:pre-wrap;font-size:13px}</style>
+<h1>热点本地性能对比</h1>
+<p class="note">在连着热点的手机上运行。对比「直接访问电脑」与「经过透明转发层」的上下行性能。数据只在手机和这台电脑之间传输，不消耗外网下载流量，也不测代理节点速度。请先暂停视频和大下载。</p>
+<button id="start">开始对比（约 50 秒）</button><button id="stop" disabled>停止</button>
+<p id="status">等待开始</p>
+<table><thead><tr><th>路径</th><th>项目</th><th>速度</th><th>传输量</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="note">直连基线包含 Wi-Fi 热点与 Node 测试服务器；透明路径额外经过 WinDivert、Python 包处理和 Windows TCP 栈。此对比不包含 mihomo 与远端节点。Mbps 为兆比特/秒。</p>
+<pre id="detail"></pre>
+<script>
+const el=id=>document.getElementById(id); let cancelled=false; const controllers=new Set();
+el('stop').onclick=()=>{cancelled=true;for(const c of controllers)c.abort();};
+async function download(base,parallel){
+ const end=performance.now()+8000,start=performance.now();let bytes=0;
+ await Promise.all(Array.from({length:parallel},async()=>{
+  while(performance.now()<end&&!cancelled){
+   const c=new AbortController();controllers.add(c);const timer=setTimeout(()=>c.abort(),Math.max(1,end-performance.now()));
+   try{
+    const r=await fetch(base+'/download?nonce='+Math.random(),{cache:'no-store',signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);
+    const reader=r.body.getReader();while(true){const x=await reader.read();if(x.done)break;bytes+=x.value.length;if(performance.now()>=end||cancelled){c.abort();break;}}
+   }catch(e){if(e.name!=='AbortError')throw e;}finally{clearTimeout(timer);controllers.delete(c);}
+  }
+ }));
+ const ms=performance.now()-start;return{bytes,ms,mbps:bytes*8/ms/1000};
+}
+async function upload(base){
+ const data=new Uint8Array(1048576);for(let i=0;i<data.length;i+=65536)crypto.getRandomValues(data.subarray(i,i+65536));
+ const end=performance.now()+8000,start=performance.now();let bytes=0;
+ while(performance.now()<end&&!cancelled){
+  const c=new AbortController();controllers.add(c);const timer=setTimeout(()=>c.abort(),Math.max(1,end-performance.now()));
+  try{const r=await fetch(base+'/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:data,signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);bytes+=(await r.json()).bytes;
+  }catch(e){if(e.name!=='AbortError')throw e;}finally{clearTimeout(timer);controllers.delete(c);}
+ }
+ const ms=performance.now()-start;return{bytes,ms,mbps:bytes*8/ms/1000};
+}
+el('start').onclick=async()=>{
+ cancelled=false;el('start').disabled=true;el('stop').disabled=false;el('rows').replaceChildren();el('detail').textContent='';const results=[];
+ try{
+  const config=await(await fetch('/config',{cache:'no-store'})).json();
+  for(const[task,parallel]of[['下载',1],['下载',4],['上传',1]]){
+   for(const[route,base]of[['直连热点',config.direct],['透明转发',config.proxy]]){
+    if(cancelled)break;el('status').textContent=`正在测试：${route} · ${parallel} 连接${task}（8 秒）`;
+    const item={route,task,parallel};
+    try{Object.assign(item,task==='下载'?await download(base,parallel):await upload(base));if(item.bytes===0)throw Error('没有收到测试数据');}catch(e){item.error=String(e);}
+    results.push(item);const tr=document.createElement('tr');
+    for(const value of[route,`${parallel} 连接${task}`,item.error?'失败':item.mbps.toFixed(1)+' Mbps',item.error||((item.bytes/1048576).toFixed(1)+' MiB')]){const td=document.createElement('td');td.textContent=value;tr.append(td);}el('rows').append(tr);
+   }if(cancelled)break;
+  }
+  el('status').textContent=cancelled?'测试已停止':'测试完成，结果已保存在电脑日志目录';
+  const body={cancelled,results};el('detail').textContent=JSON.stringify(body,null,2);
+  await fetch('/results',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ }catch(e){el('status').textContent='测试失败：'+e;}
+ finally{for(const c of controllers)c.abort();controllers.clear();el('start').disabled=false;el('stop').disabled=true;}
+};
+</script></html>
