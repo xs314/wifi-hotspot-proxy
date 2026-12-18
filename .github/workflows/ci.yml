@@ -18,7 +18,9 @@ jobs:
   test-and-build:
     name: Windows x64 Test & Build
     runs-on: windows-latest
-    shell: pwsh
+    defaults:
+      run:
+        shell: pwsh
 
     steps:
       - name: Checkout repository
