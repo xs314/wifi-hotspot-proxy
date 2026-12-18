@@ -32,7 +32,12 @@ $exe=Join-Path $PSScriptRoot 'hotspot-forwarder.exe'
 if(-not(Test-Path -LiteralPath $exe)){$exe=Join-Path $PSScriptRoot 'target\release\hotspot-forwarder.exe'}
 if($CorePath){$exe=[IO.Path]::GetFullPath($CorePath)}
 $provider=if($TestProvider){$TestProvider}else{Join-Path $PSScriptRoot 'Set-MobileHotspot.ps1'}
-$mutex=New-Object Threading.Mutex($false,'Local\HotspotProxy-Desktop')
+$mutexName='Local\HotspotProxy-Desktop'
+# A test with its own temporary profile and port can run alongside the user's desktop.
+if(($UiTest -or $SmokeTest) -and [IO.Path]::GetFullPath($appDirectory).StartsWith([IO.Path]::GetTempPath(),[StringComparison]::OrdinalIgnoreCase)){
+    $mutexName+='-Test'
+}
+$mutex=New-Object Threading.Mutex($false,$mutexName)
 try{$ownsMutex=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$ownsMutex=$true}
 if(-not $ownsMutex){
     if($UiTest -or $SmokeTest){throw 'Another Hotspot Proxy desktop instance is already running.'}
@@ -225,7 +230,7 @@ function Start-PhoneGateway {
     if($script:saved.proxy_mode -notin @('direct','socks5','http')){throw '请先保存内置直连或上游 SOCKS5 / HTTP 模式。'}
     if(-not $script:hotspot -or $script:hotspot.After -ne 'On'){throw '请先开启热点并连接手机。'}
     $gateway=$script:hotspot.Gateway
-    if(-not $gateway){throw '未识别到唯一的 Wi-Fi Direct 私有 /24 网段。请等待热点就绪，检查是否有其他网卡使用相同网段。'}
+    if(-not $gateway){throw '无法确认唯一的热点私有 IPv4 /24 网段。请检查 Windows 网络共享状态和网卡地址是否冲突，然后刷新。'}
     $launcher=Join-Path $PSScriptRoot 'Start-Gateway.ps1'
     $arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$launcher+'" -Gateway '+$gateway+' -DesktopPid '+$PID+' -RequestElevation'
     if($allPhones.Checked){$arguments+=' -AllClients'}else{
