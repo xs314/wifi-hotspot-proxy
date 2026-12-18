@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 [CmdletBinding()]
 param([string]$ClientIp,[switch]$AllClients,[string]$Gateway,[ValidateRange(0,3600)][int]$Seconds=0,[switch]$FakeOnly,[switch]$FullCapture,[switch]$RequestElevation,[string]$RequestingSid,[int]$DesktopPid)
 $ErrorActionPreference='Stop'
@@ -74,7 +74,14 @@ try{
             break
         }
     }
-    $worker.WaitForExit();if($worker.ExitCode -ne 0){throw ('Gateway exited with code '+$worker.ExitCode+'. See '+$stderr)}
+    $worker.WaitForExit()
+    if($worker.ExitCode -ne 0){
+        $detail=Get-Content -LiteralPath $stderr -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+        if($detail -match 'WinDivertOpen failed \((driver blocked|WinDivert64\.sys missing)'){
+            throw ("WinDivert64.sys 驱动加载被系统或安全软件拦截/隔离（如火绒「漏洞驱动拦截」）。请在安全软件中添加 SHA1 例外 4C9B9C74529399ABACC2284DE1DEAD5F2332EE9B，或改用手机手动填写本机代理端口。日志：$stderr")
+        }
+        throw ('Gateway exited with code '+$worker.ExitCode+'. See '+$stderr)
+    }
 }catch{
     [pscustomobject]@{running=$false;error=$_.Exception.Message}|ConvertTo-Json|Set-Content -LiteralPath $status -Encoding UTF8
     throw

@@ -213,6 +213,15 @@ mod native {
                 )
             } != 0)
         }
+        pub(super) fn open_context(error: &io::Error) -> &'static str {
+            match error.raw_os_error() {
+                Some(5 | 577 | 1275) => {
+                    "WinDivertOpen failed (driver blocked or administrator required; if blocked by security software such as Huorong Vulnerable Driver Blocking, allow WinDivert64.sys SHA1 4C9B9C74529399ABACC2284DE1DEAD5F2332EE9B)"
+                }
+                Some(2 | 3) => "WinDivertOpen failed (WinDivert64.sys missing or quarantined)",
+                _ => "WinDivertOpen (administrator required)",
+            }
+        }
         pub fn open(
             self: &Arc<Self>,
             filter: &str,
@@ -224,8 +233,9 @@ mod native {
             let text = CString::new(filter)?;
             let handle = unsafe { (self.open)(text.as_ptr(), layer, priority, flags) };
             if handle == -1 || handle == 0 {
-                return Err(io::Error::last_os_error())
-                    .context("WinDivertOpen (administrator required)");
+                let error = io::Error::last_os_error();
+                let context = Self::open_context(&error);
+                return Err(error).context(context);
             }
             Ok(Arc::new(Handle {
                 api: self.clone(),
@@ -300,5 +310,25 @@ mod tests {
     fn native_abi_layout() {
         assert_eq!(std::mem::size_of::<Address>(), 80);
         assert_eq!(std::mem::align_of::<Address>(), 8);
+    }
+    #[cfg(windows)]
+    #[test]
+    fn open_context_identifies_blocked_and_missing_driver_errors() {
+        assert!(
+            Api::open_context(&std::io::Error::from_raw_os_error(1275))
+                .contains("4C9B9C74529399ABACC2284DE1DEAD5F2332EE9B")
+        );
+        assert!(
+            Api::open_context(&std::io::Error::from_raw_os_error(577))
+                .contains("driver blocked")
+        );
+        assert!(
+            Api::open_context(&std::io::Error::from_raw_os_error(2))
+                .contains("missing or quarantined")
+        );
+        assert_eq!(
+            Api::open_context(&std::io::Error::from_raw_os_error(87)),
+            "WinDivertOpen (administrator required)"
+        );
     }
 }

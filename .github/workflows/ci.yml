@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: Windows x64 Test & Build
+    runs-on: windows-latest
+    shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+          components: clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-forwarder
+
+      - name: Run Rust unit and integration tests
+        run: cargo test --manifest-path rust-forwarder\Cargo.toml --all-targets --locked
+
+      - name: Run Clippy
+        run: cargo clippy --manifest-path rust-forwarder\Cargo.toml --all-targets --locked -- -D warnings
+
+      - name: Run PowerShell checks
+        run: |
+          $checks = @(
+            @{ Shell = 'powershell.exe'; File = 'rust-forwarder\checks\Test-Syntax.ps1' },
+            @{ Shell = 'powershell.exe'; File = 'rust-forwarder\checks\Test-Devices.ps1' },
+            @{ Shell = 'powershell.exe'; File = 'rust-forwarder\checks\Test-WifiChange.ps1' },
+            @{ Shell = 'powershell.exe'; File = 'rust-forwarder\checks\Test-Traffic.ps1' },
+            @{ Shell = 'powershell.exe'; File = 'rust-forwarder\checks\Test-RuntimeFiles.ps1' },
+            @{ Shell = 'powershell.exe'; File = 'rust-forwarder\checks\Test-GatewayState.ps1' },
+            @{ Shell = 'powershell.exe'; File = 'rust-forwarder\checks\Test-HotspotNetwork.ps1' },
+            @{ Shell = 'pwsh.exe';       File = 'rust-forwarder\checks\Test-HotspotNetwork.ps1' },
+            @{ Shell = 'powershell.exe'; File = 'rust-forwarder\checks\Test-LegacyRollback.ps1' },
+            @{ Shell = 'pwsh.exe';       File = 'rust-forwarder\checks\Test-LegacyRollback.ps1' }
+          )
+          foreach ($item in $checks) {
+            Write-Host "Running $($item.Shell) $($item.File)"
+            & $item.Shell -NoProfile -ExecutionPolicy Bypass -File $item.File
+            if ($LASTEXITCODE -ne 0) {
+              throw "Check failed: $($item.Shell) $($item.File) (exit $LASTEXITCODE)"
+            }
+          }
+
+      - name: Setup WinDivert
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\transparent\Setup-WinDivert.ps1
+
+      - name: Build single-file HotspotProxy.exe
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\rust-forwarder\Build-Desktop.ps1
+          Get-FileHash .\dist\HotspotProxy.exe -Algorithm SHA256 | Format-List
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HotspotProxy-win64-${{ github.sha }}
+          path: |
+            dist/HotspotProxy.exe
+            dist/release-manifest.json
+          retention-days: 14

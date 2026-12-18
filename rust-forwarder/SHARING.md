@@ -9,7 +9,7 @@
 - Windows 10/11 x64，需 Windows 自带的 .NET Framework 4.x、Windows PowerShell 5.1 和相关网络服务可用。本机在 Windows 11 x64 验证；其他系统版本、ARM64 或精简系统尚未验收。
 - 不需要安装 Python、Node.js、Rust、Visual Studio；分享版的 Rust 后台不再要求额外安装 VC++ 运行库。
 - Wi-Fi 网卡及驱动必须支持 Windows 移动热点。IPv6 网站访问需要电脑的上游确实能连通 IPv6；DoH 也需要其端点可达。
-- 开启手机透明接管需要 Windows 管理员确认和官方 WinDivert 驱动可正常加载。桌面程序本身尚未签名，Windows/安全软件可能提示。企业策略限制 PowerShell、服务或驱动时，不能保证运行。
+- 开启手机透明接管需要 Windows 管理员确认和官方 WinDivert 驱动（`WinDivert64.sys`，2.2.2-A，SHA1：`4C9B9C74529399ABACC2284DE1DEAD5F2332EE9B`）可正常加载。桌面程序本身尚未签名，Windows/安全软件可能提示；火绒等安全软件的“漏洞驱动拦截”或系统驱动阻止列表可能会阻止加载 `WinDivert64.sys`，按该 SHA1 添加例外即可（注意单文件每次打包的释放目录名 `app-<摘要>` 会变化，按文件路径加白在更新后会失效）。仅使用本机代理或手机手动填写代理时不会加载驱动。企业策略限制 PowerShell、服务或驱动时，不能保证运行。
 - 单 EXE 指一个文件分发；运行时仍有释放的内部文件和后台进程。发送方的热点信息不会随 EXE 分发，接收方使用其 Windows 热点配置。
 
 ## 换机检查
